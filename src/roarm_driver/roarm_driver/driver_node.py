@@ -8,8 +8,7 @@ from sensor_msgs.msg import JointState
 
 # Kürzel im Arm-JSON  ->  Namen der Gelenke in ROS
 JOINT_KEYS = ["b", "s", "e", "t", "r", "g"]
-JOINT_NAMES = ["base_joint", "shoulder_joint", "elbow_joint",
-               "wrist_tilt_joint", "wrist_roll_joint", "gripper_joint"]
+JOINT_NAMES = ["base_link_to_link1", "link1_to_link2", "link2_to_link3", "link3_to_link4", "link4_to_link5", "link5_to_gripper_link"]
 
 
 class RoarmDriver(Node):
