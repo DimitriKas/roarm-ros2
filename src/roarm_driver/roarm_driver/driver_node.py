@@ -1,5 +1,6 @@
 import json
 import time
+import math
 
 import rclpy
 import serial
@@ -53,7 +54,10 @@ class RoarmDriver(Node):
         msg = JointState()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.name = JOINT_NAMES
-        msg.position = [float(daten[k]) for k in JOINT_KEYS]   # Radiant!
+        positionen = [float(daten[k]) for k in JOINT_KEYS]
+        # Greifer: Firmware zählt umgekehrt zum URDF (siehe Waveshare-SDK)
+        positionen[5] = math.pi - positionen[5]
+        msg.position = positionen
         self.pub.publish(msg)
 
     def destroy_node(self):
