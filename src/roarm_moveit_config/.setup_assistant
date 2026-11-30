@@ -1,0 +1,25 @@
+moveit_setup_assistant_config:
+  urdf:
+    package: roarm_bringup
+    relative_path: urdf/roarm_workcell.urdf.xacro
+  srdf:
+    relative_path: config/roarm_workcell.srdf
+  package_settings:
+    author_name: Dimitri Kasper
+    author_email: dimitri.kasper@fhnw.ch
+    generated_timestamp: 1796057261
+  control_xacro:
+    command:
+      - position
+    state:
+      - position
+      - velocity
+  modified_urdf:
+    xacros:
+      - control_xacro
+  control_xacro:
+    command:
+      - position
+    state:
+      - position
+      - velocity

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="roarm_workcell">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <!-- Import roarm_workcell urdf file -->
+    <xacro:include filename="$(find roarm_bringup)/urdf/roarm_workcell.urdf.xacro" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="roarm_workcell.ros2_control.xacro" />
+
+
+    <xacro:roarm_workcell_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>
