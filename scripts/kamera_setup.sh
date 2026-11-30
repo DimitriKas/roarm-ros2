@@ -1,0 +1,17 @@
+#!/bin/bash
+# Fixe Kamera-Einstellungen für die Logitech BRIO (Draufsicht RoArm-Box)
+# Nach dem Start des Kamera-Nodes ausführen: bash ~/ros2_ws/scripts/kamera_setup.sh
+
+CAM=/dev/video0
+
+v4l2-ctl -d $CAM -c focus_automatic_continuous=0
+v4l2-ctl -d $CAM -c focus_absolute=180
+v4l2-ctl -d $CAM -c power_line_frequency=1
+v4l2-ctl -d $CAM -c auto_exposure=1
+v4l2-ctl -d $CAM -c exposure_time_absolute=156
+v4l2-ctl -d $CAM -c exposure_dynamic_framerate=0
+v4l2-ctl -d $CAM -c white_balance_automatic=0
+v4l2-ctl -d $CAM -c white_balance_temperature=6000
+
+echo "Kamera-Einstellungen gesetzt:"
+v4l2-ctl -d $CAM --list-ctrls | grep -E "focus|exposure|white_balance"
