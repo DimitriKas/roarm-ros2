@@ -12,8 +12,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     desc_dir = get_package_share_directory("roarm_description")
     bringup_dir = get_package_share_directory("roarm_bringup")
-
-    xacro_file = os.path.join(desc_dir, "urdf", "roarm_m3", "roarm_m3.xacro")
+    xacro_file = os.path.join(bringup_dir, "urdf", "roarm_workcell.urdf.xacro")
     robot_urdf = xacro.process_file(xacro_file).toxml()
     rviz_config = os.path.join(bringup_dir, "rviz", "roarm.rviz")
     kamera_setup = os.path.expanduser("~/ros2_ws/scripts/kamera_setup.sh")
