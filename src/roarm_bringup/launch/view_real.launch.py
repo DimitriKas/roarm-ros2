@@ -39,11 +39,13 @@ def generate_launch_description():
              parameters=[{"robot_description": robot_urdf}]),
 
         # 3. Kamera (nur wenn use_camera:=true)
+                # 3. Kamera (nur wenn use_camera:=true)
         Node(package="v4l2_camera", executable="v4l2_camera_node",
              name="camera", output="screen",
              condition=IfCondition(use_camera),
              parameters=[{"video_device": cam_device,
-                          "image_size": [640, 480]}]),
+                          "image_size": [640, 480],
+                          "camera_frame_id": "camera_optical_frame"}]),
 
         # 4. Kamera-Einstellungen setzen, 3 s nachdem die Kamera gestartet ist
         TimerAction(period=3.0, actions=[

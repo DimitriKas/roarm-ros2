@@ -101,10 +101,21 @@
       <material name="cam_mat"><color rgba="0.1 0.1 0.1 1"/></material>
     </visual>
   </link>
-  <joint name="world_to_camera" type="fixed">
+
+    <joint name="world_to_camera" type="fixed">
     <parent link="world"/>
     <child link="camera_link"/>
-    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="0 ${pi/2} 0"/>
+    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="0 ${pi/2} ${pi}"/>
+  </joint>
+
+  <!-- Optischer Frame: ROS-Regel für Kamerabilder
+       z = Blickrichtung, x = rechts im Bild, y = unten im Bild -->
+  <link name="camera_optical_frame"/>
+  
+  <joint name="camera_to_optical" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
   </joint>
 
 </robot>
