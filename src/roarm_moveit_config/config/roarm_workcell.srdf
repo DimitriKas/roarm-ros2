@@ -109,4 +109,17 @@
     <disable_collisions link1="vwall_front" link2="vwall_left" reason="Adjacent"/>
     <disable_collisions link1="vwall_front" link2="vwall_right" reason="Adjacent"/>
     <disable_collisions link1="vwall_left" link2="vwall_right" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="board" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="post_back_left" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="post_back_right" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="post_front_left" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="post_front_right" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="vwall_left" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="vwall_right" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="vwall_back" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="vwall_front" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="vceiling" link2="vfloor" reason="Adjacent"/>
+    <disable_collisions link1="link1" link2="vfloor" reason="Adjacent"/>
+
 </robot>

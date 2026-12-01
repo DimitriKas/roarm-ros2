@@ -1,36 +1,42 @@
-# Geschwindigkeit/Beschleunigung in der Planung (0.1 = 10 % der Maximalwerte)
-default_velocity_scaling_factor: 0.1
-default_acceleration_scaling_factor: 0.1
+# Grenzen fuer MoveIt, abgestimmt auf die ESP-Firmware (sicherheit.h)
+# ESP: SICHER_GELENK_SPEED_MAX 400 Schritte/s = 0.61 rad/s (ca. 35 Grad/s)
+# -> max_velocity 0.5 (Treiber rechnet +20 % Reserve, bleibt unter 400), damit der Arm auch bei 100 % im Plan bleibt.
+# Alle Zahlen als Kommazahl schreiben (1.0, nicht 1)!
 
-# ALLE Zahlen als Kommazahl (1.0, nicht 1), sonst stürzt move_group ab
+default_velocity_scaling_factor: 0.5
+default_acceleration_scaling_factor: 0.5
+
 joint_limits:
   base_link_to_link1:
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0
   link1_to_link2:
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0
   link2_to_link3:
+    has_position_limits: true
+    min_position: -0.79   # ESP erlaubt den Ellbogen nur bis hier
+    max_position: 2.95
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0
   link3_to_link4:
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0
   link4_to_link5:
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0
   link5_to_gripper_link:
     has_velocity_limits: true
-    max_velocity: 1.0
+    max_velocity: 0.5
     has_acceleration_limits: true
     max_acceleration: 1.0

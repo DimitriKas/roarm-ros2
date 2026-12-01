@@ -57,17 +57,42 @@
   <xacro:block name="post_front_right" sx="${post}" sy="${post}" sz="${box_z}"
                x="${x_front}" y="${y_right}" z="${box_z/2}" rgba="0.75 0.75 0.75 1"/>
 
-  <!-- ===== VIRTUELLE WÄNDE (Sicherheitsgrenze für MoveIt, fast unsichtbar) ===== -->
+  <!-- ===== VIRTUELLE WÄNDE = ESP-SICHERHEITSBOX (sicherheit.h) =====
+       MoveIt soll nur planen, was der ESP auch ausführt.
+       Nullpunkt der ESP-Box: Drehachse, Höhe der Schulterachse.
+       Schulterachse im URDF: 0.0701 + 0.051959 = 0.1221 m über "world".
+       Werte aus sicherheit.h (in Metern):
+         seitlich   |y| <= 0.260   (SICHER_WAND_SEITE 290 - ABSTAND 30)
+         vorne       x  <= 0.470   (SICHER_WAND_HINTEN 500 - ABSTAND 30)
+         oben    Spitze <= 0.3474 über Schulter (DECKE_ABSTAND_SPITZE 80)
+         unten   Spitze >= 0.0726 unter Schulter (50 mm über der Platte)
+         hinten      x  >= -0.070  (SICHER_WAND_VORNE 100 - ABSTAND 30, X_MIN_SPITZE -70)
+       Ändert sich sicherheit.h, MÜSSEN diese Zahlen mitgeändert werden! -->
+  <xacro:property name="esp_schulter_z" value="0.1221"/>
+  <xacro:property name="esp_y"     value="0.260"/>
+  <xacro:property name="esp_x_max" value="0.470"/>
+  <xacro:property name="esp_x_min" value="-0.070"/>
+  <xacro:property name="esp_z_max" value="${esp_schulter_z + 0.3474}"/>  <!-- ca. 0.47 -->
+  <xacro:property name="esp_z_min" value="${esp_schulter_z - 0.0726}"/>  <!-- ca. 0.05 -->
+
+  <!-- Seitenwände: Innenseite genau bei +/- esp_y -->
   <xacro:block name="vwall_left"  sx="${box_x}" sy="${wall}" sz="${box_z}"
-               x="${box_cx}" y="${y_left}"  z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+               x="${box_cx}" y="${esp_y + wall/2}"    z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
   <xacro:block name="vwall_right" sx="${box_x}" sy="${wall}" sz="${box_z}"
-               x="${box_cx}" y="${y_right}" z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+               x="${box_cx}" y="${-esp_y - wall/2}"   z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+  <!-- Hinten (hinter dem Sockel): Innenseite bei esp_x_min -->
   <xacro:block name="vwall_back"  sx="${wall}" sy="${box_y}" sz="${box_z}"
-               x="${x_back}"  y="${box_cy}" z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+               x="${esp_x_min - wall/2}"  y="${box_cy}" z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+  <!-- Vorne (weit weg vom Sockel): Innenseite bei esp_x_max -->
   <xacro:block name="vwall_front" sx="${wall}" sy="${box_y}" sz="${box_z}"
-               x="${x_front}" y="${box_cy}" z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+               x="${esp_x_max + wall/2}" y="${box_cy}" z="${box_z/2}" rgba="1 0.3 0.3 0.08"/>
+  <!-- Decke: Unterseite bei esp_z_max -->
   <xacro:block name="vceiling"    sx="${box_x}" sy="${box_y}" sz="${wall}"
-               x="${box_cx}" y="${box_cy}" z="${box_z}" rgba="1 0.3 0.3 0.08"/>
+               x="${box_cx}" y="${box_cy}" z="${esp_z_max + wall/2}" rgba="1 0.3 0.3 0.08"/>
+  <!-- NEU: virtueller Boden, Oberseite bei esp_z_min.
+       Etwas kleiner als die Box, damit er Wände und Pfosten nicht berührt. -->
+  <xacro:block name="vfloor"      sx="0.50" sy="${2*esp_y - 0.02}" sz="${wall}"
+               x="0.18" y="${box_cy}" z="${esp_z_min - wall/2}" rgba="0.3 0.3 1 0.08"/>
 
   <!-- ===== KAMERA (schaut nach unten) ===== -->
   <link name="camera_link">
