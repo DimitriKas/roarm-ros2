@@ -4,14 +4,14 @@ camera_name: brio_4k_stream_edition:_brio_4k
 camera_matrix:
   rows: 3
   cols: 3
-  data: [472.39527,   0.     , 331.2296 ,
-           0.     , 470.8653 , 220.31912,
+  data: [424.5122 ,   0.     , 324.1214 ,
+           0.     , 424.65671, 234.04913,
            0.     ,   0.     ,   1.     ]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [0.201839, -0.144469, -0.014502, 0.013656, 0.000000]
+  data: [0.093741, -0.112466, -0.000678, 0.004489, 0.000000]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -21,6 +21,6 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [508.09399,   0.     , 338.90605,   0.     ,
-           0.     , 507.42096, 213.38733,   0.     ,
+  data: [431.0369 ,   0.     , 326.99188,   0.     ,
+           0.     , 433.35773, 233.24851,   0.     ,
            0.     ,   0.     ,   1.     ,   0.     ]

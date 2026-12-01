@@ -11,9 +11,9 @@
   <xacro:property name="box_cx"  value="0.21"/>   <!-- Boxmitte: 0.30 - 0.09 (Achse 9 cm vom Rand) -->
   <xacro:property name="box_cy"  value="0.00"/>
   <xacro:property name="board_z" value="0.022"/>  <!-- Oberkante Holzplatte -->
-  <xacro:property name="cam_x"   value="0.09"/>
-  <xacro:property name="cam_y"   value="0.00"/>
-  <xacro:property name="cam_z"   value="0.60"/>
+  <xacro:property name="cam_x"   value="0.210"/>
+  <xacro:property name="cam_y"   value="0.014"/>
+  <xacro:property name="cam_z"   value="0.606"/>
   <xacro:property name="post"    value="0.03"/>   <!-- Alu-Profil: Querschnitt -->
   <xacro:property name="wall"    value="0.01"/>   <!-- Dicke der virtuellen Wände -->
 
@@ -105,7 +105,7 @@
     <joint name="world_to_camera" type="fixed">
     <parent link="world"/>
     <child link="camera_link"/>
-    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="0 ${pi/2} ${pi}"/>
+    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="2.8033 1.4806 -0.3669"/>
   </joint>
 
   <!-- Optischer Frame: ROS-Regel für Kamerabilder
