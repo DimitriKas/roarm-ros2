@@ -66,44 +66,13 @@
     <disable_collisions link1="gripper_link" link2="link3" reason="Never"/>
     <disable_collisions link1="gripper_link" link2="link4" reason="Never"/>
     <disable_collisions link1="gripper_link" link2="link5" reason="Adjacent"/>
-    <disable_collisions link1="gripper_link" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="gripper_link" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="gripper_link" link2="vceiling" reason="Default"/>
     <disable_collisions link1="link1" link2="link2" reason="Adjacent"/>
     <disable_collisions link1="link1" link2="link3" reason="Never"/>
     <disable_collisions link1="link1" link2="link4" reason="Never"/>
-    <disable_collisions link1="link1" link2="post_back_left" reason="Never"/>
-    <disable_collisions link1="link1" link2="post_back_right" reason="Never"/>
-    <disable_collisions link1="link1" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="link1" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="link1" link2="vceiling" reason="Never"/>
-    <disable_collisions link1="link1" link2="vwall_back" reason="Never"/>
-    <disable_collisions link1="link1" link2="vwall_front" reason="Never"/>
-    <disable_collisions link1="link1" link2="vwall_left" reason="Never"/>
-    <disable_collisions link1="link1" link2="vwall_right" reason="Never"/>
     <disable_collisions link1="link2" link2="link3" reason="Adjacent"/>
-    <disable_collisions link1="link2" link2="post_back_left" reason="Never"/>
-    <disable_collisions link1="link2" link2="post_back_right" reason="Never"/>
-    <disable_collisions link1="link2" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="link2" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="link2" link2="vceiling" reason="Never"/>
-    <disable_collisions link1="link2" link2="vwall_front" reason="Never"/>
-    <disable_collisions link1="link2" link2="vwall_left" reason="Never"/>
-    <disable_collisions link1="link2" link2="vwall_right" reason="Never"/>
     <disable_collisions link1="link3" link2="link4" reason="Adjacent"/>
     <disable_collisions link1="link3" link2="link5" reason="Never"/>
-    <disable_collisions link1="link3" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="link3" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="link3" link2="vceiling" reason="Never"/>
-    <disable_collisions link1="link3" link2="vwall_front" reason="Never"/>
     <disable_collisions link1="link4" link2="link5" reason="Adjacent"/>
-    <disable_collisions link1="link4" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="link4" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="link4" link2="vceiling" reason="Never"/>
-    <disable_collisions link1="link4" link2="vwall_front" reason="Never"/>
-    <disable_collisions link1="link5" link2="post_front_left" reason="Never"/>
-    <disable_collisions link1="link5" link2="post_front_right" reason="Never"/>
-    <disable_collisions link1="link5" link2="vceiling" reason="Default"/>
     <disable_collisions link1="post_back_left" link2="post_back_right" reason="Adjacent"/>
     <disable_collisions link1="post_back_left" link2="post_front_left" reason="Adjacent"/>
     <disable_collisions link1="post_back_left" link2="post_front_right" reason="Adjacent"/>
