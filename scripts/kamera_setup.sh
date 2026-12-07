@@ -2,7 +2,7 @@
 # Fixe Kamera-Einstellungen für die Logitech BRIO (Draufsicht RoArm-Box)
 # Nach dem Start des Kamera-Nodes ausführen: bash ~/ros2_ws/scripts/kamera_setup.sh
 
-CAM=/dev/video0
+CAM=/dev/v4l/by-path/pci-0000:02:00.0-usb-0:10:1.0-video-index0
 
 v4l2-ctl -d $CAM -c focus_automatic_continuous=0
 v4l2-ctl -d $CAM -c focus_absolute=180
