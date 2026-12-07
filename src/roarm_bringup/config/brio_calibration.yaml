@@ -1,17 +1,17 @@
 image_width: 640
 image_height: 480
-camera_name: brio_4k_stream_edition:_brio_4k
+camera_name: narrow_stereo
 camera_matrix:
   rows: 3
   cols: 3
-  data: [424.5122 ,   0.     , 324.1214 ,
-           0.     , 424.65671, 234.04913,
+  data: [415.48311,   0.     , 324.55888,
+           0.     , 414.2334 , 235.47483,
            0.     ,   0.     ,   1.     ]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [0.093741, -0.112466, -0.000678, 0.004489, 0.000000]
+  data: [0.105489, -0.093737, 0.000399, 0.005491, 0.000000]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -21,6 +21,6 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [431.0369 ,   0.     , 326.99188,   0.     ,
-           0.     , 433.35773, 233.24851,   0.     ,
+  data: [426.98441,   0.     , 327.97997,   0.     ,
+           0.     , 428.02914, 235.16525,   0.     ,
            0.     ,   0.     ,   1.     ,   0.     ]

@@ -5,7 +5,9 @@
 CAM=/dev/v4l/by-path/pci-0000:02:00.0-usb-0:10:1.0-video-index0
 
 v4l2-ctl -d $CAM -c focus_automatic_continuous=0
-v4l2-ctl -d $CAM -c focus_absolute=180
+v4l2-ctl -d $CAM -c focus_absolute=0
+sleep 1
+v4l2-ctl -d $CAM -c focus_absolute=100
 v4l2-ctl -d $CAM -c power_line_frequency=1
 v4l2-ctl -d $CAM -c auto_exposure=1
 v4l2-ctl -d $CAM -c exposure_time_absolute=156
