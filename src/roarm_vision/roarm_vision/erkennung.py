@@ -3,6 +3,9 @@
 Schritt B: Bild -> Farbmaske -> Mittelpunkt in Pixeln (u, v)
 Schritt C: Pixel -> Strahl aus der Kamera -> mit tf2 nach "world" drehen
            -> Schnitt mit der Hoehe "objekt_z" -> 3D-Punkt
+Schritt D: Plausibel? Mehrere rote Flaechen werden der Groesse nach geprueft.
+           Genommen wird die groesste, die IN der Arbeitsbox liegt und nicht
+           direkt am Sockel (dort ist der Arm selbst: LED, Kabel).
 Ausgabe:   /wuerfel/punkt  (geometry_msgs/PointStamped, frame "world")
            /wuerfel/marker (visualization_msgs/Marker, fuer RViz)
            /erkennung/debug (Bild mit Umriss)
@@ -38,17 +41,20 @@ class Erkennung(Node):
         super().__init__("erkennung")
 
         # Rot liegt in HSV an BEIDEN Enden der Farbskala (H 0-179 in OpenCV)
-        self.hsv1_min = np.array(self.declare_parameter("hsv1_min", [0, 120, 70]).value, dtype=np.uint8)
+        self.hsv1_min = np.array(self.declare_parameter("hsv1_min", [0, 60, 70]).value, dtype=np.uint8)
         self.hsv1_max = np.array(self.declare_parameter("hsv1_max", [10, 255, 255]).value, dtype=np.uint8)
-        self.hsv2_min = np.array(self.declare_parameter("hsv2_min", [170, 120, 70]).value, dtype=np.uint8)
+        self.hsv2_min = np.array(self.declare_parameter("hsv2_min", [170, 60, 70]).value, dtype=np.uint8)
         self.hsv2_max = np.array(self.declare_parameter("hsv2_max", [179, 255, 255]).value, dtype=np.uint8)
         self.min_flaeche = self.declare_parameter("min_flaeche", 300).value
         self.debug_modus = self.declare_parameter("debug_modus", "bild").value
         # Schritt C: Hoehe (world, Meter), auf der der Strahl geschnitten wird.
         # = Hoehe der WUERFEL-MITTE (Platte/Podest + halbe Wuerfelhoehe).
         # Platte liegt bei ca. 0.016 m. Beispiel: Podest 5 cm + Wuerfel 3 cm -> 0.016+0.05+0.015 = 0.081
-        self.objekt_z = self.declare_parameter("objekt_z", 0.081).value
+        # Aktuell: Podest 6.3 cm + Wuerfel 2 cm -> 0.016 + 0.063 + 0.010 = 0.089
+        self.objekt_z = self.declare_parameter("objekt_z", 0.089).value
         self.ziel_frame = self.declare_parameter("ziel_frame", "world").value
+        # Schritt D: gueltiger Bereich in Firmware-mm (wie die Box im Treiber)
+        self.min_abstand_mm = self.declare_parameter("min_abstand_mm", 120.0).value
 
         self.bridge = CvBridge()
         self.kernel = np.ones((5, 5), np.uint8)
@@ -80,37 +86,43 @@ class Erkennung(Node):
         maske = cv2.morphologyEx(maske, cv2.MORPH_OPEN, self.kernel)
         maske = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, self.kernel)
 
-        # --- 2. Groesstes Objekt ---------------------------------------------
+        # --- 2. Kandidaten: alle roten Flaechen, die gross genug sind, groesste zuerst
         umrisse, _ = cv2.findContours(maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        groesster = None
-        u = v = None
-        if umrisse:
-            kandidat = max(umrisse, key=cv2.contourArea)
-            if cv2.contourArea(kandidat) >= self.min_flaeche:
-                groesster = kandidat
+        kandidaten = sorted((k for k in umrisse if cv2.contourArea(k) >= self.min_flaeche),
+                            key=cv2.contourArea, reverse=True)
 
-        # --- 3. Mittelpunkt in Pixeln ----------------------------------------
-        if groesster is not None:
-            m = cv2.moments(groesster)
-            if m["m00"] > 0:
-                u, v = m["m10"] / m["m00"], m["m01"] / m["m00"]
-
-        # --- 4. Schritt C: Pixel -> 3D-Punkt in world -------------------------
-        punkt = None
-        if u is not None:
+        # --- 3./4. Fuer jeden Kandidaten: Pixel -> 3D -> plausibel? ------------
+        gefunden = False
+        for k in kandidaten:
+            m = cv2.moments(k)
+            if m["m00"] <= 0:
+                continue
+            u, v = m["m10"] / m["m00"], m["m01"] / m["m00"]
             punkt = self.pixel_zu_world(u, v, msg.header.frame_id)
-            cv2.drawContours(bild, [groesster], -1, (0, 255, 0), 2)
-            cv2.circle(bild, (int(u), int(v)), 5, (0, 0, 255), -1)
-            if punkt is not None:
-                x, y, z = punkt
-                self.veroeffentlichen(x, y, z, msg.header.stamp)
-                # Zum Vergleich mit dem ESP (Web-Oberflaeche / T:1051): Firmware-mm
+            if punkt is None:
+                continue
+            x, y, z = punkt
+            grund = self.unplausibel(x * 1000, y * 1000)
+            if grund:
+                # Grau umranden = gesehen, aber verworfen
+                cv2.drawContours(bild, [k], -1, (160, 160, 160), 2)
                 self.get_logger().info(
-                    f"Wuerfel: Pixel ({u:.0f}, {v:.0f}) -> world x={x:.3f} y={y:.3f} z={z:.3f} m"
-                    f" | Firmware x={x * 1000:.0f} y={y * 1000:.0f} z={z * 1000 - SCHULTER_Z:.0f} mm",
-                    throttle_duration_sec=1.0)
-        else:
-            self.get_logger().info("Kein Objekt gefunden", throttle_duration_sec=2.0)
+                    f"Ignoriert: Pixel ({u:.0f}, {v:.0f}) -> Firmware x={x * 1000:.0f} y={y * 1000:.0f} mm "
+                    f"({grund})", throttle_duration_sec=2.0)
+                continue
+            # Gruen = das ist unser Wuerfel
+            cv2.drawContours(bild, [k], -1, (0, 255, 0), 2)
+            cv2.circle(bild, (int(u), int(v)), 5, (0, 0, 255), -1)
+            self.veroeffentlichen(x, y, z, msg.header.stamp)
+            # Zum Vergleich mit dem ESP (Web-Oberflaeche / T:1051): Firmware-mm
+            self.get_logger().info(
+                f"Wuerfel: Pixel ({u:.0f}, {v:.0f}) -> world x={x:.3f} y={y:.3f} z={z:.3f} m"
+                f" | Firmware x={x * 1000:.0f} y={y * 1000:.0f} z={z * 1000 - SCHULTER_Z:.0f} mm",
+                throttle_duration_sec=1.0)
+            gefunden = True
+            break
+        if not gefunden:
+            self.get_logger().info("Kein (gueltiges) Objekt gefunden", throttle_duration_sec=2.0)
 
         if self.debug_modus == "maske":
             debug = self.bridge.cv2_to_imgmsg(maske, encoding="mono8")
@@ -118,6 +130,14 @@ class Erkennung(Node):
             debug = self.bridge.cv2_to_imgmsg(bild, encoding="bgr8")
         debug.header = msg.header
         self.debug_pub.publish(debug)
+
+    def unplausibel(self, x_mm, y_mm):
+        """Leerer String = OK, sonst der Grund, warum der Punkt kein Wuerfel sein kann."""
+        if not (-70 <= x_mm <= 470 and abs(y_mm) <= 260):
+            return "ausserhalb der Arbeitsbox"
+        if math.hypot(x_mm, y_mm) < self.min_abstand_mm:
+            return f"naeher als {self.min_abstand_mm:.0f} mm am Sockel = vermutlich der Arm selbst"
+        return ""
 
     def pixel_zu_world(self, u, v, kamera_frame):
         """Strahl durch das Pixel, mit tf2 nach world, Schnitt mit z = objekt_z."""

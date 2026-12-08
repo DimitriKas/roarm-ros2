@@ -12,6 +12,14 @@ Services (ros2 service call /name std_srvs/srv/Trigger):
   /zeigen   Greifer auf, ueber den Wuerfel fahren
   /greifen  ganzer Ablauf bis zur Ablage
   /home     zurueck in die home-Pose
+  /parken   Greifer zu, Arm in die Parkpose
+
+TCP-Versatz (neu): Die Kinematik rechnet mit der Spitze der FESTEN Backe.
+Damit der Wuerfel ZWISCHEN den Backen liegt, schieben wir das Ziel der festen
+Backe um versatz_radial_mm (vom Sockel weg = +) und versatz_seitlich_mm
+(links = +, vom Sockel aus nach aussen geschaut) neben den Wuerfel.
+Alle Parameter werden bei JEDEM Aufruf neu gelesen, also live aenderbar:
+  ros2 param set /greifen versatz_seitlich_mm 15.0
 """
 import math
 import statistics
@@ -33,6 +41,8 @@ from roarm_apps.kinematik import fk, ik_von_oben
 
 ARM = ["base_link_to_link1", "link1_to_link2", "link2_to_link3", "link3_to_link4", "link4_to_link5"]
 GREIFER = "link5_to_gripper_link"
+PARKPOSE = (1.3, -0.2, 2.5, 0.8)      # b, s, e, w: Arm zur Seite, Kamera sieht frei
+HOMEPOSE = (0.0, 0.0, 1.5708, 0.0)
 SCHULTER_Z = 122.1   # mm: Firmware-z = world-z * 1000 - 122.1
 
 
@@ -44,12 +54,19 @@ class Greifen(Node):
     def __init__(self):
         super().__init__("greifen")
         p = self.declare_parameter
-        self.max_rad_s = p("max_rad_s", 0.4).value      # Gelenk-Tempo (0.4 rad/s ~ 23 Grad/s)
-        self.mm_s = p("mm_s", 25.0).value               # Tempo senkrecht runter/hoch
-        self.ueber = p("ueber_mm", 50.0).value          # so hoch ueber dem Wuerfel anfahren
-        self.greifer_auf = p("greifer_auf", 1.3).value  # URDF: 1.5 = ganz offen
-        self.greifer_zu = p("greifer_zu", 0.25).value   # URDF: 0 = ganz zu (Wuerfel dazwischen)
-        self.ablage = (p("ablage_x", 180.0).value, p("ablage_y", 180.0).value, p("ablage_z", -20.0).value)
+        p("max_rad_s", 0.4)              # Gelenk-Tempo (0.4 rad/s ~ 23 Grad/s)
+        p("mm_s", 25.0)                  # Tempo senkrecht runter/hoch
+        p("ueber_mm", 30.0)              # so hoch ueber dem Wuerfel anfahren (50 war zu hoch fuer weite Ziele)
+        p("greifer_auf", 1.3)            # URDF: 1.5 = ganz offen
+        p("greifer_zu", 0.25)            # URDF: 0 = ganz zu (Wuerfel dazwischen)
+        p("ablage_x", 180.0)
+        p("ablage_y", 180.0)
+        p("ablage_z", -20.0)
+        p("versatz_radial_mm", 0.0)      # TCP-Versatz: + = feste Backe weiter vom Sockel weg
+        p("versatz_seitlich_mm", 15.0)   # TCP-Versatz: + = feste Backe nach links (15 mm eingemessen am 8.12.)
+        p("danach", "parken")            # nach dem Ablegen: "parken", "home" oder "nichts"
+        p("leer_toleranz", -1)         # Greifer naeher als das an "ganz zu" = nichts gegriffen
+        p("min_abstand_mm", 120.0)       # naeher am Sockel = das ist der Arm selbst (LED, Kabel), nicht der Wuerfel
 
         gruppe = ReentrantCallbackGroup()
         self.gelenke = None
@@ -63,7 +80,49 @@ class Greifen(Node):
         self.create_service(Trigger, "/zeigen", self.zeigen_cb, callback_group=gruppe)
         self.create_service(Trigger, "/greifen", self.greifen_cb, callback_group=gruppe)
         self.create_service(Trigger, "/home", self.home_cb, callback_group=gruppe)
-        self.get_logger().info("Greifen v2 bereit: /zeigen, /greifen, /home")
+        self.create_service(Trigger, "/parken", self.parken_cb, callback_group=gruppe)
+        self.get_logger().info("Greifen v3 bereit: /zeigen, /greifen, /home, /parken")
+
+    # Parameter bei jedem Zugriff frisch lesen -> "ros2 param set" wirkt sofort
+    def par(self, name):
+        return self.get_parameter(name).value
+
+    @property
+    def max_rad_s(self):
+        return self.par("max_rad_s")
+
+    @property
+    def mm_s(self):
+        return self.par("mm_s")
+
+    @property
+    def ueber(self):
+        return self.par("ueber_mm")
+
+    @property
+    def greifer_auf(self):
+        return self.par("greifer_auf")
+
+    @property
+    def greifer_zu(self):
+        return self.par("greifer_zu")
+
+    @property
+    def ablage(self):
+        return (self.par("ablage_x"), self.par("ablage_y"), self.par("ablage_z"))
+
+    def tcp_ziel(self, x, y):
+        """Wo die FESTE Backe hin muss, damit der Wuerfel zwischen den Backen liegt.
+
+        radial  = Richtung vom Sockel zum Wuerfel        (cos b, sin b)
+        seitlich = 90 Grad dazu, nach links               (-sin b, cos b)
+        So stimmt der Versatz fuer JEDE Wuerfelposition, weil er sich mit der
+        Basis mitdreht (solange die Roll-Achse gleich bleibt).
+        """
+        b = math.atan2(y, x)
+        vr, vs = self.par("versatz_radial_mm"), self.par("versatz_seitlich_mm")
+        return (x + vr * math.cos(b) - vs * math.sin(b),
+                y + vr * math.sin(b) + vs * math.cos(b))
 
     # ---------- Eingaenge ----------
     def js_callback(self, msg):
@@ -72,15 +131,28 @@ class Greifen(Node):
     def punkt_callback(self, msg):
         if msg.header.frame_id != "world":
             return
-        jetzt = time.monotonic()
-        self.punkte.append((jetzt, msg.point.x * 1000, msg.point.y * 1000,
-                            msg.point.z * 1000 - SCHULTER_Z))
-        self.punkte = [pk for pk in self.punkte if jetzt - pk[0] < 2.0][-20:]
+        x, y = msg.point.x * 1000, msg.point.y * 1000
+        # Nur Objekte IN der Box zaehlen (wie BOX_SPITZE: x -70..470, |y| <= 260).
+        # Sonst greift ein roter Stift ausserhalb der Box die Erkennung ab.
+        if not (-70 <= x <= 470 and abs(y) <= 260):
+            self.get_logger().warn(f"Rotes Objekt ausserhalb der Box ignoriert (x={x:.0f} y={y:.0f})",
+                                   throttle_duration_sec=5.0)
+            return
+        # Zu nah am Sockel: dort steht der Arm selbst (rote LED, Kabel). Das ist kein Wuerfel.
+        if math.hypot(x, y) < self.par("min_abstand_mm"):
+            self.get_logger().warn(f"Rotes Objekt zu nah am Sockel ignoriert (x={x:.0f} y={y:.0f}) "
+                                   "- ist das der Arm selbst?", throttle_duration_sec=5.0)
+            return
+        self.punkte.append((time.monotonic(), x, y, msg.point.z * 1000 - SCHULTER_Z))
+        self.punkte = self.punkte[-20:]
 
     def wuerfel(self):
-        if len(self.punkte) < 5:
+        """Median der Punkte der LETZTEN Sekunde. Alte Punkte zaehlen nicht mehr."""
+        jetzt = time.monotonic()
+        frisch = [pk for pk in self.punkte if jetzt - pk[0] < 1.0]
+        if len(frisch) < 5:
             return None
-        return tuple(statistics.median(pk[i] for pk in self.punkte) for i in (1, 2, 3))
+        return tuple(statistics.median(pk[i] for pk in frisch) for i in (1, 2, 3))
 
     def spitze_jetzt(self):
         g = self.gelenke
@@ -137,8 +209,24 @@ class Greifen(Node):
             zeiten.append(laenge * i / n / self.mm_s)
         self.schicke(self.arm, ARM, punkte, zeiten)
 
-    def greifer(self, wert):
-        self.schicke(self.hand, [GREIFER], [[wert]], [1.5])
+    def greifer(self, wert, blockieren_ok=False):
+        """Greifer auf wert fahren.
+
+        blockieren_ok=True beim ZUMACHEN: Liegt ein Objekt zwischen den Backen,
+        kommt der Greifer NIE bis wert (das Objekt ist im Weg). Der Treiber meldet
+        dann "nicht erreicht". Das ist hier kein Fehler, sondern genau das Ziel:
+        das Objekt wird festgehalten.
+        """
+        try:
+            self.schicke(self.hand, [GREIFER], [[wert]], [1.5])
+        except RuntimeError as fehler:
+            if blockieren_ok and "nicht erreicht" in str(fehler):
+                self.get_logger().info("Greifer blockiert -> Objekt zwischen den Backen (gut so)")
+            else:
+                raise
+
+    def greifer_jetzt(self):
+        return self.gelenke.get(GREIFER) if self.gelenke else None
 
     # ---------- Services ----------
     def bereit(self, response):
@@ -146,19 +234,21 @@ class Greifen(Node):
             response.success, response.message = False, "Noch keine /joint_states"
             return False
         if self.wuerfel() is None:
-            response.success, response.message = False, "Kein Wuerfel gesehen (laeuft die Erkennung?)"
+            response.success, response.message = False, "Kein Wuerfel in der letzten Sekunde gesehen (Erkennung? Wuerfel in der Box?)"
             return False
         return True
 
     def zeigen_cb(self, request, response):
         if not self.bereit(response):
             return response
-        x, y, z = self.wuerfel()
+        wx, wy, z = self.wuerfel()
+        x, y = self.tcp_ziel(wx, wy)
         try:
             self.greifer(self.greifer_auf)
             self.arm_zu_punkt(x, y, z + self.ueber)
             response.success = True
-            response.message = f"Ueber dem Wuerfel: x={x:.0f} y={y:.0f} z={z + self.ueber:.0f} mm"
+            response.message = (f"Wuerfel x={wx:.0f} y={wy:.0f} | feste Backe bei x={x:.0f} y={y:.0f} "
+                                f"z={z + self.ueber:.0f} mm")
         except (RuntimeError, ValueError) as fehler:
             response.success, response.message = False, str(fehler)
         return response
@@ -166,31 +256,56 @@ class Greifen(Node):
     def greifen_cb(self, request, response):
         if not self.bereit(response):
             return response
-        x, y, z = self.wuerfel()
+        wx, wy, z = self.wuerfel()
+        x, y = self.tcp_ziel(wx, wy)
         ax, ay, az = self.ablage
         log = self.get_logger().info
         try:
             # vorher alles durchrechnen: wenn ein Punkt nicht geht, gar nicht erst losfahren
             for punkt in [(x, y, z), (x, y, z + self.ueber), (ax, ay, az), (ax, ay, az + self.ueber)]:
                 ik_von_oben(*punkt)
-            log(f"1/8 Greifer auf, ueber den Wuerfel (x={x:.0f} y={y:.0f} z={z:.0f})")
+            log(f"1/9 Greifer auf, ueber den Wuerfel (Wuerfel x={wx:.0f} y={wy:.0f}, "
+                f"feste Backe x={x:.0f} y={y:.0f}, z={z:.0f})")
             self.greifer(self.greifer_auf)
             self.arm_zu_punkt(x, y, z + self.ueber)
-            log("2/8 senkrecht runter")
+            log("2/9 senkrecht runter")
             self.arm_gerade((x, y, z + self.ueber), (x, y, z))
-            log("3/8 Greifer zu")
-            self.greifer(self.greifer_zu)
-            log("4/8 senkrecht hoch")
+            log("3/9 Greifer zu")
+            self.greifer(self.greifer_zu, blockieren_ok=True)
+            time.sleep(0.3)
+            g = self.greifer_jetzt()
+            log(f"    Greifer steht bei {g:.2f} (ganz zu waere {self.greifer_zu:.2f})" if g is not None
+                else "    Greiferstellung unbekannt")
+            if g is not None and g < self.greifer_zu + self.par("leer_toleranz"):
+                # Greifer ist (fast) ganz zu -> da war nichts dazwischen
+                self.get_logger().warn("Greifer ganz zu: NICHTS gegriffen. Hoch und parken.")
+                self.greifer(self.greifer_auf)
+                self.arm_gerade((x, y, z), (x, y, z + self.ueber))
+                self.greifer(self.greifer_zu, blockieren_ok=True)
+                self.arm_zu_gelenken(PARKPOSE)
+                response.success, response.message = False, "Nichts gegriffen (Greifer ganz zu) - Versatz/Hoehe pruefen"
+                return response
+            log("4/9 senkrecht hoch")
             self.arm_gerade((x, y, z), (x, y, z + self.ueber))
-            log("5/8 ueber die Ablage")
+            log("5/9 ueber die Ablage")
             self.arm_zu_punkt(ax, ay, az + self.ueber)
-            log("6/8 runter")
+            log("6/9 runter")
             self.arm_gerade((ax, ay, az + self.ueber), (ax, ay, az))
-            log("7/8 loslassen")
+            log("7/9 loslassen")
             self.greifer(self.greifer_auf)
-            log("8/8 hoch")
+            log("8/9 hoch")
             self.arm_gerade((ax, ay, az), (ax, ay, az + self.ueber))
-            response.success, response.message = True, "Gegriffen und abgelegt"
+            danach = self.par("danach")
+            if danach == "parken":
+                log("9/9 zurueck in die Parkpose (Kamera hat wieder freie Sicht)")
+                self.greifer(self.greifer_zu, blockieren_ok=True)
+                self.arm_zu_gelenken(PARKPOSE)
+            elif danach == "home":
+                log("9/9 zurueck in die home-Pose")
+                self.arm_zu_gelenken(HOMEPOSE)
+            else:
+                log("9/9 bleibt stehen")
+            response.success, response.message = True, f"Gegriffen, abgelegt, danach: {danach}"
         except (RuntimeError, ValueError) as fehler:
             self.get_logger().error(str(fehler))
             response.success, response.message = False, str(fehler)
@@ -201,8 +316,20 @@ class Greifen(Node):
             response.success, response.message = False, "Noch keine /joint_states"
             return response
         try:
-            self.arm_zu_gelenken((0.0, 0.0, 1.5708, 0.0))
+            self.arm_zu_gelenken(HOMEPOSE)
             response.success, response.message = True, "home"
+        except RuntimeError as fehler:
+            response.success, response.message = False, str(fehler)
+        return response
+
+    def parken_cb(self, request, response):
+        if self.gelenke is None:
+            response.success, response.message = False, "Noch keine /joint_states"
+            return response
+        try:
+            self.greifer(self.greifer_zu, blockieren_ok=True)
+            self.arm_zu_gelenken(PARKPOSE)
+            response.success, response.message = True, "geparkt"
         except RuntimeError as fehler:
             response.success, response.message = False, str(fehler)
         return response
