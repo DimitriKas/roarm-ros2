@@ -32,12 +32,13 @@ def generate_launch_description():
         DeclareLaunchArgument("use_camera", default_value="true",
                               description="Kamera starten (true/false)"),
         DeclareLaunchArgument("arm_port", default_value="/dev/ttyUSB0"),
+        DeclareLaunchArgument("dry_run", default_value="true"),
         DeclareLaunchArgument("cam_device", default_value=brio),
 
         # 1. Arm-Treiber
         Node(package="roarm_driver", executable="driver_node",
              name="roarm_driver", output="screen",
-             parameters=[{"port": arm_port}]),
+             parameters=[{"port": arm_port, "dry_run": LaunchConfiguration("dry_run")}]),
 
         # 2. Modell -> tf
         Node(package="robot_state_publisher",

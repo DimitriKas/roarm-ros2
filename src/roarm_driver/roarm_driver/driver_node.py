@@ -11,6 +11,7 @@ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallb
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 
 JOINT_KEYS = ["b", "s", "e", "t", "r", "g"]                       # Feedback (T:1051)
 CMD_KEYS = ["base", "shoulder", "elbow", "wrist", "roll", "hand"]  # Befehl (T:102)
@@ -125,6 +126,11 @@ class RoarmDriver(Node):
                          cancel_callback=lambda _: CancelResponse.ACCEPT,
                          callback_group=action_group)
 
+        # Direkte JSON-Befehle (T:104 / T:1041) z. B. vom Greif-Knoten.
+        # Gehen durch dieselbe Port-Sperre und denselben Trockenlauf wie alles andere.
+        self.create_subscription(String, "roarm/json_befehl", self.json_callback, 10,
+                                 callback_group=MutuallyExclusiveCallbackGroup())
+
         modus = "TROCKENLAUF (sendet nichts)" if self.dry_run else "ECHT (Arm bewegt sich!)"
         self.get_logger().warn(f"Verbunden mit {port} | Modus: {modus} | "
                                f"spd {self.min_spd}-{self.max_spd}, acc {self.acc}")
@@ -203,6 +209,40 @@ class RoarmDriver(Node):
         msg.name = JOINT_NAMES
         msg.position = positionen
         self.pub.publish(msg)
+
+    # ---------- Direkte JSON-Befehle (Greifen mit T:104) ----------
+    def json_callback(self, msg):
+        try:
+            befehl = json.loads(msg.data)
+        except json.JSONDecodeError:
+            self.get_logger().error(f"Kein gueltiges JSON: {msg.data}")
+            return
+        if not isinstance(befehl, dict) or befehl.get("T") not in (104, 1041):
+            self.get_logger().error(f"Nur T:104 / T:1041 erlaubt: {msg.data}")
+            return
+        if self.faehrt:
+            self.get_logger().error("Abgelehnt: MoveIt-Bahn laeuft gerade")
+            return
+        try:
+            x, y, z = (float(befehl[k]) for k in ("x", "y", "z"))
+        except (KeyError, TypeError, ValueError):
+            self.get_logger().error(f"x, y, z fehlen: {msg.data}")
+            return
+        # Vorab-Pruefung wie sicherheit.h (Greiferspitze in der Box)
+        if aussen(x, y, z, BOX_SPITZE) > 0:
+            self.get_logger().error(f"Abgelehnt: Ziel ausserhalb der Box (x={x:.0f} y={y:.0f} z={z:.0f} mm)")
+            return
+        # spd nie 0 (Endlosschleife in der Firmware!), hoechstens 0.25
+        spd = float(befehl.get("spd", 0))
+        if not 0 < spd <= 0.25:
+            befehl["spd"] = 0.1
+        text = json.dumps(befehl)
+        if self.dry_run:
+            self.get_logger().info(f"[TROCKENLAUF] {text}")
+            return
+        with self.ser_lock:
+            self.ser.write((text + "\n").encode())
+        self.get_logger().info(f"JSON gesendet: {text}")
 
     # ---------- Befehle von MoveIt ----------
     def goal_callback(self, goal_request):

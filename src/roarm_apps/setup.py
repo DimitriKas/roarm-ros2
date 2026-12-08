@@ -24,6 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'greifen = roarm_apps.greifen:main',
+            'pick_place = roarm_apps.pick_place:main',
         ],
     },
 )
